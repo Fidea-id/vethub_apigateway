@@ -6,6 +6,7 @@ using Domain.Entities.Models.Clients;
 using Domain.Entities.Requests.Clients;
 using Domain.Entities.Responses.Clients;
 using Domain.Utils;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
 using System.Globalization;
@@ -21,12 +22,20 @@ namespace Application.Services.Implementations
         private IUriService _uriService;
         private IRestAPIService _restAPIService;
         private readonly ILogger<DocGenerateService> _logger;
+        private readonly string _defaultClinicLogoUrl;
 
-        public DocGenerateService(IUriService uriService, IRestAPIService restAPIService, ILoggerFactory loggerFactory)
+        public DocGenerateService(IUriService uriService, IRestAPIService restAPIService, ILoggerFactory loggerFactory, IConfiguration configuration)
         {
             _uriService = uriService;
             _restAPIService = restAPIService;
             _logger = loggerFactory.CreateLogger<DocGenerateService>();
+            var publicAssetsBaseUrl = configuration["ServiceEndpoints:PublicAssetsBaseUrl"];
+            if (!Uri.TryCreate(publicAssetsBaseUrl, UriKind.Absolute, out var publicAssetsUri))
+            {
+                throw new InvalidOperationException("ServiceEndpoints:PublicAssetsBaseUrl must be a valid absolute URI.");
+            }
+
+            _defaultClinicLogoUrl = publicAssetsUri.ToString().TrimEnd('/') + "/images/vethubsmall.png";
         }
 
         public async Task<DocGenerateResponse> GenerateSuratKematianAsync(string userId, DocsKematianRequest request, string auth)
@@ -67,7 +76,7 @@ namespace Application.Services.Implementations
                 var clinicLogo = data.ClinicData.Logo;
                 if (string.IsNullOrEmpty(clinicLogo) || !clinicLogo.Contains("http"))
                 {
-                    clinicLogo = "https://vethub.id/images/vethubsmall.png";
+                    clinicLogo = _defaultClinicLogoUrl;
                 }
 
                 Dictionary<string, string> replacementValues = new Dictionary<string, string>
@@ -165,7 +174,7 @@ namespace Application.Services.Implementations
                 var clinicLogo = data.ClinicData.Logo;
                 if (string.IsNullOrEmpty(clinicLogo) || !clinicLogo.Contains("http"))
                 {
-                    clinicLogo = "https://vethub.id/images/vethubsmall.png";
+                    clinicLogo = _defaultClinicLogoUrl;
                 }
 
                 Dictionary<string, string> replacementValues = new Dictionary<string, string>
@@ -249,7 +258,7 @@ namespace Application.Services.Implementations
                 var clinicLogo = data.ClinicData.Logo;
                 if (string.IsNullOrEmpty(clinicLogo) || !clinicLogo.Contains("http"))
                 {
-                    clinicLogo = "https://vethub.id/images/vethubsmall.png";
+                    clinicLogo = _defaultClinicLogoUrl;
                 }
                 var patientTemp = data.PatientLatestStatistic.Where(x => x.Type == "Temperature").Select(x => x.Latest).FirstOrDefault();
                 var patientWeight = data.PatientLatestStatistic.Where(x => x.Type == "Weight").Select(x => x.Latest).FirstOrDefault();
@@ -346,7 +355,7 @@ namespace Application.Services.Implementations
                 var clinicLogo = data.ClinicData.Logo;
                 if (string.IsNullOrEmpty(clinicLogo) || !clinicLogo.Contains("http"))
                 {
-                    clinicLogo = "https://vethub.id/images/vethubsmall.png";
+                    clinicLogo = _defaultClinicLogoUrl;
                 }
                 string diagnoses = "";
                 if (data.MedicalDiagnoses != null)

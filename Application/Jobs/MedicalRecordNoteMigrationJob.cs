@@ -19,15 +19,18 @@ namespace Application.Jobs
     {
         private readonly IRestAPIService _restAPIService;
         private readonly IUriService _uriService;
+        private readonly JwtTokenService _jwtTokenService;
         private readonly ILogger<MedicalRecordNoteMigrationJob> _logger;
 
         public MedicalRecordNoteMigrationJob(
             IRestAPIService restAPIService,
             IUriService uriService,
+            JwtTokenService jwtTokenService,
             ILogger<MedicalRecordNoteMigrationJob> logger)
         {
             _restAPIService = restAPIService;
             _uriService = uriService;
+            _jwtTokenService = jwtTokenService;
             _logger = logger;
         }
 
@@ -57,7 +60,7 @@ namespace Application.Jobs
                     Entity = dbName,
                     IsVerified = true
                 };
-                var token = JwtUtil.SetSessionToken(systemUser);
+                var token = _jwtTokenService.SetSessionToken(systemUser);
                 string authHeader = "Bearer " + token;
 
                 // 2. Fetch notes from Client API

@@ -70,6 +70,12 @@ namespace VetHubAPI.Controllers
                 if (filter.MaxPrice.HasValue)
                     queryParams.Add($"MaxPrice={filter.MaxPrice.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
 
+                if (!string.IsNullOrEmpty(filter.SortProp))
+                    queryParams.Add($"SortProp={Uri.EscapeDataString(filter.SortProp)}");
+
+                if (!string.IsNullOrEmpty(filter.SortMode))
+                    queryParams.Add($"SortMode={Uri.EscapeDataString(filter.SortMode)}");
+
                 // Pagination (default tetap dikirim)
                 queryParams.Add($"PageNumber={filter.PageNumber}");
                 queryParams.Add($"PageSize={filter.PageSize}");

@@ -12,11 +12,13 @@ namespace Application.Jobs
     public class PendapatanOrderMigrationJob
     {
         private readonly IRestAPIService _restAPIService;
+        private readonly JwtTokenService _jwtTokenService;
         private readonly ILogger<PendapatanOrderMigrationJob> _logger;
 
-        public PendapatanOrderMigrationJob(IRestAPIService restAPIService, ILogger<PendapatanOrderMigrationJob> logger)
+        public PendapatanOrderMigrationJob(IRestAPIService restAPIService, JwtTokenService jwtTokenService, ILogger<PendapatanOrderMigrationJob> logger)
         {
             _restAPIService = restAPIService;
+            _jwtTokenService = jwtTokenService;
             _logger = logger;
         }
 
@@ -51,7 +53,7 @@ namespace Application.Jobs
                             Entity = item.Entity,
                             IsVerified = true
                         };
-                        var token = JwtUtil.SetSessionToken(systemUser);
+                        var token = _jwtTokenService.SetSessionToken(systemUser);
                         string authHeader = "Bearer " + token;
 
                         // Call Client API migrate endpoint with extended timeout

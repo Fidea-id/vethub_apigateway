@@ -1,3 +1,4 @@
+using Application.Configuration;
 using Application.Jobs;
 using Application.Services.Contracts;
 using Application.Services.Implementations;
@@ -29,33 +30,25 @@ namespace Application
             services.AddScoped<IMedicalRecordNoteMigrationService, MedicalRecordNoteMigrationService>();
             services.AddScoped<MedicalRecordNoteMigrationJob>();
 
-            var connectionString = "";
+            var jwtOptions = JwtOptions.FromConfiguration(configuration);
+            var hangfireConnectionString = configuration.GetConnectionString("Hangfire");
+            if (string.IsNullOrWhiteSpace(hangfireConnectionString))
+            {
+                throw new InvalidOperationException("ConnectionStrings:Hangfire must be configured.");
+            }
 
-            var environment = configuration["MyAppSettings:Environment"];
-            if (environment == "LOCAL")
-            {
-                // Local connection string
-                connectionString = "server=localhost;database=VethubMaster;uid=root;Pooling=false;Allow User Variables=true;";
-            }
-            else if (environment == "STAGING")
-            {
-                // Staging connection string
-                connectionString = "server=localhost;database=vethubmaster;uid=adminmaster;password=S@k2lu87COAlYOcNOfApuB1nu26o1a;Pooling=false;Allow User Variables=true;";
-            }
-            else
-            {
-                // Production connection string
-                connectionString = "server=localhost;database=vethubmaster;uid=adminmaster;password=SAl@k2lu87CO6oNOfApuB1nu21YOca;Pooling=false;Allow User Variables=true;";
-            }
+            var hangFireWorkerCount = ParsePositiveInt(configuration["Hangfire:WorkerCount"], 3, "Hangfire:WorkerCount");
+            var hangFireJobExpirationTimeOut = ParsePositiveInt(configuration["Hangfire:JobExpirationDays"], 30, "Hangfire:JobExpirationDays");
+
+            services.AddSingleton(jwtOptions);
+            services.AddSingleton<JwtTokenService>();
 
             // Add Hangfire services.
-            var hangFireWorkerCount = 3;
-            var hangFireJobExpirationTimeOut = 30;
-            services.AddHangfire(configuration => configuration
+            services.AddHangfire(hangfireConfiguration => hangfireConfiguration
                 .SetDataCompatibilityLevel(CompatibilityLevel.Version_170)
                 .UseSimpleAssemblyNameTypeSerializer()
                 .UseRecommendedSerializerSettings()
-                .UseStorage(new MySqlStorage(connectionString, new MySqlStorageOptions
+                .UseStorage(new MySqlStorage(hangfireConnectionString, new MySqlStorageOptions
                 {
                     TablesPrefix = "Hangfire_"
                 }))
@@ -85,9 +78,9 @@ namespace Application
                     ValidateLifetime = true,
                     RequireExpirationTime = false,
                     ClockSkew = TimeSpan.Zero,
-                    ValidAudience = JwtUtil.Audience,
-                    ValidIssuer = JwtUtil.Issuer,
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(JwtUtil.Key))
+                    ValidAudience = jwtOptions.Audience,
+                    ValidIssuer = jwtOptions.Issuer,
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.Key))
                 };
                 options.Events = new JwtBearerEvents
                 {
@@ -119,40 +112,44 @@ namespace Application
 
             services.AddSingleton<IUriService>(provider =>
             {
-                var uri = new BaseURI();
-                var keyEnvironment = configuration["MyAppSettings:Environment"];
-                if (keyEnvironment == "LOCAL")
+                var uri = new BaseURI
                 {
-                    //LOCAL
-                    uri.MasterAPIURI = "https://localhost:44382/api/";
-                    uri.ClientAPIURI = "https://localhost:44381/api/";
-                    uri.APIURI = "https://localhost:44380/api/";
-                    uri.APIWEBURI = "https://localhost:44380/";
-                }
-                else if (keyEnvironment == "PRODUCTION")
-                {
-                    //PRODUCTION
-                    uri.MasterAPIURI = "https://master.vethub.id/api/";
-                    uri.ClientAPIURI = "https://client.vethub.id/api/";
-                    uri.APIURI = "https://api.vethub.id/api/";
-                    uri.APIWEBURI = "https://api.vethub.id/";
-                }
-                else if (keyEnvironment == "STAGING")
-                {
-                    //STAGING
-                    uri.MasterAPIURI = "https://mastersg.vethub.id/api/";
-                    uri.ClientAPIURI = "https://clientsg.vethub.id/api/";
-                    uri.APIURI = "https://apisg.vethub.id/api/";
-                    uri.APIWEBURI = "https://apisg.vethub.id/";
-                }
-                else
-                {
-                    throw new Exception("Environment invalid");
-                }
+                    MasterAPIURI = GetRequiredBaseUri(configuration, "ServiceEndpoints:MasterApiBaseUrl"),
+                    ClientAPIURI = GetRequiredBaseUri(configuration, "ServiceEndpoints:ClientApiBaseUrl"),
+                    APIURI = GetRequiredBaseUri(configuration, "ServiceEndpoints:ApiBaseUrl"),
+                    APIWEBURI = GetRequiredBaseUri(configuration, "ServiceEndpoints:ApiWebBaseUrl")
+                };
+
                 return new UriService(uri);
             });
 
             return services;
+        }
+
+        private static int ParsePositiveInt(string? value, int fallback, string key)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return fallback;
+            }
+
+            if (int.TryParse(value, out var parsed) && parsed > 0)
+            {
+                return parsed;
+            }
+
+            throw new InvalidOperationException($"{key} must be a positive integer.");
+        }
+
+        private static string GetRequiredBaseUri(IConfiguration configuration, string key)
+        {
+            var value = configuration[key];
+            if (!Uri.TryCreate(value, UriKind.Absolute, out var uri))
+            {
+                throw new InvalidOperationException($"{key} must be a valid absolute URI.");
+            }
+
+            return uri.ToString().TrimEnd('/') + "/";
         }
     }
 }

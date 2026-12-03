@@ -19,6 +19,20 @@ builder.Host.UseSerilog((ctx, lc) => lc
 // Add services to the container.
 services.AddApplicationServices(builder.Configuration);
 
+var configuredWebBaseUrl = builder.Configuration["ServiceEndpoints:WebBaseUrl"];
+if (!Uri.TryCreate(configuredWebBaseUrl, UriKind.Absolute, out var configuredWebUri))
+{
+    throw new InvalidOperationException("ServiceEndpoints:WebBaseUrl must be a valid absolute URI.");
+}
+
+var webOrigin = configuredWebUri.GetLeftPart(UriPartial.Authority).TrimEnd('/');
+var hangfireDashboardUser = builder.Configuration["Hangfire:Dashboard:Username"];
+var hangfireDashboardPassword = builder.Configuration["Hangfire:Dashboard:Password"];
+if (string.IsNullOrWhiteSpace(hangfireDashboardUser) || string.IsNullOrWhiteSpace(hangfireDashboardPassword))
+{
+    throw new InvalidOperationException("Hangfire dashboard credentials must be configured.");
+}
+
 // Add authentication services here if not already configured
 services.AddAuthorization(options =>
 {
@@ -80,7 +94,7 @@ builder.Services.AddCors(options =>
     options.AddPolicy(name: MyAllowSpecificOrigins,
             policy =>
             {
-                policy.WithOrigins("https://app.vethub.id")
+                policy.WithOrigins(webOrigin)
                     .AllowAnyHeader()
                     .AllowAnyMethod()
                     .AllowCredentials();
@@ -94,8 +108,8 @@ app.UseHangfireDashboard("/hangfire", new DashboardOptions
     DashboardTitle = "Vethub Dasboards",
     Authorization = new[] {
         new HangfireCustomBasicAuthenticationFilter {
-            User = "vethub",
-            Pass = "123.Qwer"
+            User = hangfireDashboardUser,
+            Pass = hangfireDashboardPassword
         }
     }
 });
@@ -103,11 +117,8 @@ app.MapHangfireDashboard();
 
 
 // Configure the HTTP request pipeline.
-//if (app.Environment.IsDevelopment())
-//{
 app.UseSwagger();
 app.UseSwaggerUI();
-//}
 
 app.UseCustomExceptionHandler();
 //app.UseStaticFiles();
@@ -117,7 +128,7 @@ app.UseStaticFiles(new StaticFileOptions
 {
     OnPrepareResponse = ctx =>
     {
-        ctx.Context.Response.Headers.Append("Access-Control-Allow-Origin", "https://app.vethub.id");
+        ctx.Context.Response.Headers.Append("Access-Control-Allow-Origin", webOrigin);
         ctx.Context.Response.Headers.Append("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept");
     }
 });

@@ -14,6 +14,8 @@ namespace Domain.Entities.Filters.Clients
         public string? Status { get; set; }
         public decimal? MinPrice { get; set; }
         public decimal? MaxPrice { get; set; }
+        public string? SortProp { get; set; }
+        public string? SortMode { get; set; }
         public int PageNumber { get; set; } = 1;
         public int PageSize { get; set; } = 20;
     }

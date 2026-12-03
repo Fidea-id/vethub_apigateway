@@ -8,6 +8,7 @@ using Domain.Entities.Responses;
 using Domain.Entities.Responses.Masters;
 using Hangfire;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
 using Clinics = Domain.Entities.Models.Clients.Clinics;
@@ -19,13 +20,21 @@ namespace Application.Services.Implementations
         private IRestAPIService _restAPIService;
         private readonly ILogger<AuthService> _logger;
         private IFileUploadService _fileUploadService;
+        private readonly string _defaultProfilePhotoUrl;
 
         public AuthService(IRestAPIService restAPIService, IFileUploadService fileUploadService,
-            ILoggerFactory loggerFactory)
+            ILoggerFactory loggerFactory, IConfiguration configuration)
         {
             _fileUploadService = fileUploadService;
             _restAPIService = restAPIService;
             _logger = loggerFactory.CreateLogger<AuthService>();
+            var publicWebBaseUrl = configuration["ServiceEndpoints:WebBaseUrl"];
+            if (!Uri.TryCreate(publicWebBaseUrl, UriKind.Absolute, out var publicWebUri))
+            {
+                throw new InvalidOperationException("ServiceEndpoints:WebBaseUrl must be a valid absolute URI.");
+            }
+
+            _defaultProfilePhotoUrl = publicWebUri.ToString().TrimEnd('/') + "/images/users/default/ManA.png";
         }
 
         public async Task<LoginResponse> LoginAsync(UserLoginRequest data)
@@ -148,7 +157,7 @@ namespace Application.Services.Implementations
                             Entity = newDBName,
                             GlobalId = item.Id,
                             Name = item.Name,
-                            Photo = "https://app.vethub.id/images/users/default/ManA.png",
+                            Photo = _defaultProfilePhotoUrl,
                             Roles = item.Roles
                         };
                         listProfile.Add(newProfile);

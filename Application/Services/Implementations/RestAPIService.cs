@@ -1,6 +1,7 @@
 ﻿using Application.Services.Contracts;
 using Domain.Entities;
 using Domain.Entities.Responses;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
 using System.Net;
@@ -13,15 +14,21 @@ namespace Application.Services.Implementations
     {
         private IUriService _uriService;
         private readonly ILogger<RestAPIService> _logger;
+        private readonly string _goApiBaseUrl;
+        private readonly string _goApiKey;
         //private readonly RestClient _restClient;
         private readonly HttpClient _httpClient;
 
         public RestAPIService(IUriService uriService, HttpClient httpClient,
-            ILoggerFactory loggerFactory)
+            ILoggerFactory loggerFactory, IConfiguration configuration)
         {
             _uriService = uriService;
             _httpClient = httpClient;
             _logger = loggerFactory.CreateLogger<RestAPIService>();
+            _goApiBaseUrl = configuration["ExternalApis:GoApiBaseUrl"]
+                ?? throw new InvalidOperationException("ExternalApis:GoApiBaseUrl must be configured.");
+            _goApiKey = configuration["ExternalApis:GoApiKey"]
+                ?? throw new InvalidOperationException("ExternalApis:GoApiKey must be configured.");
         }
 
         //public async Task<T> GetResponse<T>(APIType type, string url, string auth = null) where T : class
@@ -239,20 +246,6 @@ namespace Application.Services.Implementations
         //        await ThrowError(response, $"{type}");
         //    }
         //    _logger.LogInformation("Success Delete Response " + type, getUrl.ToString());
-        //    return JsonConvert.DeserializeObject<T>(response.Content) ?? default;
-        //}
-
-        //public async Task<T> GetPlaceResponse<T>(string url, string query) where T : class
-        //{
-        //    var api_key = "4ecb32b3-4fd0-58bf-09bf-a557aabb";
-        //    var base_url = $"https://api.goapi.io/regional/{url}?api_key={api_key}&{query}";
-
-        //    var request = new RestRequest(base_url, Method.Get);
-        //    var response = await _restClient.ExecuteAsync(request);
-        //    if (!response.IsSuccessStatusCode)
-        //    {
-        //        await ThrowError(response, "Go");
-        //    }
         //    return JsonConvert.DeserializeObject<T>(response.Content) ?? default;
         //}
 
@@ -495,8 +488,8 @@ namespace Application.Services.Implementations
 
         public async Task<T> GetPlaceResponse<T>(string url, string query) where T : class
         {
-            var api_key = "4ecb32b3-4fd0-58bf-09bf-a557aabb";
-            var base_url = $"https://api.goapi.io/regional/{url}?api_key={api_key}&{query}";
+            var baseUrl = _goApiBaseUrl.TrimEnd('/') + "/";
+            var base_url = $"{baseUrl}{url}?api_key={_goApiKey}&{query}";
 
             HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, base_url);
             HttpResponseMessage response = await _httpClient.SendAsync(request);
